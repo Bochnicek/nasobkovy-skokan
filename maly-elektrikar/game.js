@@ -1646,6 +1646,9 @@
     } catch (e) { buzz = null; }
   }
 
+  // na GitHub Pages je nad hrou rozcestník s dalšími hrami
+  if (/github\.io$/.test(location.hostname)) $('#homeLink').hidden = false;
+
   // ---------- Start ----------
   setupBoard();
   renderLegend();

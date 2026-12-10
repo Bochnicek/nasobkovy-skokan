@@ -9,7 +9,9 @@ body {
 button { font: inherit; cursor: pointer; border: 0; border-radius: 14px; padding: 10px 18px; font-weight: 700; }
 button.primary { background: #ffb300; color: #3a2600; box-shadow: 0 4px 0 #c78600; }
 button.primary:active { transform: translateY(3px); box-shadow: 0 1px 0 #c78600; }
-button.ghost { background: #ffffffcc; color: #1d2b44; box-shadow: 0 3px 0 #b9c6d8; }
+a.home { text-decoration: none; border-radius: 14px; padding: 10px 14px; font-weight: 700; }
+a.home[hidden] { display: none; }
+button.ghost, a.ghost { background: #ffffffcc; color: #1d2b44; box-shadow: 0 3px 0 #b9c6d8; }
 
 header {
   display: flex; align-items: center; gap: 16px; padding: 10px 18px;
