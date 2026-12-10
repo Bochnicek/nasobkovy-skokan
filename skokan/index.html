@@ -36,8 +36,9 @@ kbd{background:#fff;color:#1d2b53;border-radius:5px;padding:1px 7px;font-family:
 .touchOnly{display:none}
 body.touch .touchOnly{display:inline}
 body.touch .keysOnly{display:none}
-#ui{position:fixed;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));z-index:15;display:flex;gap:8px}
-#ui button{width:44px;height:44px;border:none;border-radius:10px;background:rgba(0,0,0,.35);color:#fff;font-size:20px;cursor:pointer;touch-action:manipulation;padding:0}
+#ui{position:fixed;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));z-index:25;display:flex;gap:8px}
+#ui a{display:grid;place-items:center;text-decoration:none;box-sizing:border-box}
+#ui button,#ui a{width:44px;height:44px;border:none;border-radius:10px;background:rgba(0,0,0,.35);color:#fff;font-size:20px;cursor:pointer;touch-action:manipulation;padding:0}
 #touch{position:fixed;left:0;right:0;bottom:0;height:0;z-index:10}
 .tb{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;background:rgba(255,255,255,.22);border:3px solid rgba(255,255,255,.65);color:#fff;font-size:38px;display:flex;align-items:center;justify-content:center;touch-action:none}
 .tb.on{background:rgba(255,255,255,.5)}
@@ -49,6 +50,7 @@ body.touch .keysOnly{display:none}
 <body>
 <div id="stage"><canvas id="c" width="960" height="540"></canvas></div>
 <div id="ui">
+  <a id="home" href="../" title="Všechny hry">🏠</a>
   <button id="pauseBtn" class="hidden" title="Pauza (P)">⏸</button>
   <button id="mute" title="Zvuk">🔊</button>
 </div>
