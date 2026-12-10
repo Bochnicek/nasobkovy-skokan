@@ -1558,7 +1558,12 @@
     update();
   };
   $('#btnHelp').onclick = () => openModal('#helpModal');
-  $('#helpClose').onclick = () => { closeModal('#helpModal'); store.seenHelp = true; saveStore(); };
+  const closeHelp = () => { closeModal('#helpModal'); store.seenHelp = true; saveStore(); };
+  $('#helpClose').onclick = closeHelp;
+  $('#helpX').onclick = closeHelp;
+  $('#helpStartTop').onclick = closeHelp;
+  $('#helpModal').addEventListener('click', e => { if (e.target.id === 'helpModal') closeHelp(); });
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#helpModal').hidden) closeHelp(); });
   $('#winNext').onclick = () => { closeModal('#winModal'); loadLevel(levelIdx + 1); };
   $('#winStay').onclick = () => closeModal('#winModal');
   $('#zoomIn').onclick = () => zoom(0.75);

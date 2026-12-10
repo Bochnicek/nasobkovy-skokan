@@ -231,3 +231,12 @@ body.bigboard main { grid-template-columns: 1fr; }
 }
 
 .drag-ghost { position: fixed; width: 110px; height: 80px; transform: translate(-50%, -50%); pointer-events: none; z-index: 20; opacity: .85; filter: drop-shadow(0 4px 6px #0004); }
+
+.dialog { position: relative; }
+.dlg-x { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: #eef3f8; color: #1d2b44; font-size: 1.2rem; }
+.dialog h2 { padding-right: 44px; }
+.start-top { display: none; }
+@media (max-width: 600px) {
+  .start-top { display: block; width: 100%; margin: 4px 0 10px; font-size: 1.05rem; padding: 12px; }
+}
+.modal { touch-action: pan-y; overscroll-behavior: contain; }
