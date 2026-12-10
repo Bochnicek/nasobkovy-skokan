@@ -162,7 +162,17 @@ main { flex: 1; display: grid; grid-template-columns: 220px 1fr; gap: 12px; padd
 @keyframes blink { from { opacity: .25; } to { opacity: 1; } }
 
 /* okna */
-.modal { position: fixed; inset: 0; background: #0d1b2a99; display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+.modal { position: fixed; inset: 0; background: #0d1b2a99; display: flex; align-items: flex-start; justify-content: center; z-index: 10; padding: 16px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.modal .dialog { margin: auto 0; }
+#helpClose { position: sticky; bottom: 0; box-shadow: 0 4px 0 #c78600, 0 -10px 16px 6px #fff; }
+@media (max-width: 600px) {
+  .modal { padding: 10px; }
+  .dialog { padding: 16px 16px 14px; border-radius: 18px; }
+  .dialog h2 { font-size: 1.25rem; margin-bottom: 6px; }
+  .dialog ol { font-size: .92rem; line-height: 1.4; padding-left: 18px; margin: 6px 0; }
+  .dialog .tip { font-size: .88rem; }
+  #helpClose { width: 100%; font-size: 1.1rem; padding: 14px; }
+}
 .modal[hidden] { display: none; }
 .dialog { background: #fff; border-radius: 22px; padding: 22px 26px; max-width: 560px; box-shadow: 0 10px 40px #0005; }
 .dialog h2 { margin-top: 0; }
