@@ -4,6 +4,8 @@ Plošinová hra na procvičování malé násobilky. Liška běží světem, př
 
 Hrát: https://bochnicek.github.io/nasobkovy-skokan/
 
-- Násobilky ×1 až ×10 a Mix, 8 bran na úroveň, hvězdy za odpovědi napoprvé
+- Násobilky ×1 až ×10 a Mix, 8 bran na úroveň, hvězdy za odpovědi napoprvé, bonus za sérii
+- Čtyři světy (louka, poušť, zasněžené hory, noční les)
+- Překážky: propasti, bodáky, schody, jezdící a padající plošinky, trampolíny, brouci, včelky a ježci (na ty neskákat!), srdíčka navíc
 - Ovládání: šipky + mezerník, na mobilu a tabletu dotyková tlačítka (na výšku i na šířku)
 - Jeden soubor `index.html`, bez závislostí

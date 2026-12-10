@@ -121,6 +121,9 @@ const sfx = {
   stomp: () => beep(220, .12, 'square', .07, -140),
   bump: () => beep(140, .08, 'square', .05),
   gate: () => beep(90, .45, 'sawtooth', .06, -40),
+  boing: () => beep(170, .35, 'sine', .14, 520),
+  heart: () => [660, 880, 1100].forEach((f, i) => beep(f, .12, 'triangle', .1, 0, i * .07)),
+  crack: () => beep(120, .25, 'sawtooth', .05, -60),
   win: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => beep(f, .2, 'triangle', .12, 0, i * .12)),
 };
 $('mute').onclick = e => { muted = !muted; e.currentTarget.textContent = muted ? '🔇' : '🔊'; e.currentTarget.blur(); };
@@ -134,6 +137,16 @@ function txt(s, x, y, size, color = '#fff', align = 'center', outline = '#1d2b53
   ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, size / 6); ctx.strokeStyle = outline; ctx.strokeText(s, x, y);
   ctx.fillStyle = color; ctx.fillText(s, x, y);
 }
+
+// ---------- světy ----------
+const THEMES = {
+  meadow: { name: 'Zelená louka', sky: ['#62b7ff', '#d4f1ff'], sun: '#fff6b0', h1: '#9ed6a0', h2: '#6fbf73', grass: '#4cc24c', grass2: '#3aa33a', dirt: '#a0642c', dirt2: '#8a5322' },
+  desert: { name: 'Písečná poušť', sky: ['#ff9f5a', '#ffe7b8'], sun: '#fff3c4', h1: '#f2c27b', h2: '#e0a458', grass: '#f7d98f', grass2: '#d9b064', dirt: '#d08a4a', dirt2: '#b87436', cactus: true },
+  snow: { name: 'Zasněžené hory', sky: ['#8fc1ee', '#eef7ff'], sun: '#ffffff', h1: '#ffffff', h2: '#d6e6f7', grass: '#ffffff', grass2: '#cfe2f5', dirt: '#7f8fa6', dirt2: '#6b7a90', snow: true, peaks: true },
+  night: { name: 'Noční les', sky: ['#0d1640', '#3a3f88'], sun: '#f4f1c9', h1: '#2e4d6b', h2: '#1f3a52', grass: '#3f9f6a', grass2: '#2f7f52', dirt: '#5a3a22', dirt2: '#46301b', night: true },
+};
+const THEME_KEYS = ['meadow', 'desert', 'snow', 'night'];
+const starsBg = Array.from({ length: 60 }, () => ({ x: Math.random() * 960, y: Math.random() * 300, s: Math.random() * 1.6 + .4, p: Math.random() * 6 }));
 
 // ---------- uložené hvězdy ----------
 const SAVE = 'nasobkovy-skokan-hvezdy';
@@ -159,7 +172,7 @@ let L = null;
 function buildLevel(table) {
   const g = []; for (let r = 0; r < ROWS; r++) g.push([]);
   const put = (c, r, ch) => { g[r][c] = ch; };
-  const coins = [], enemies = [], blocks = {}, blockList = [], gates = [];
+  const coins = [], enemies = [], blocks = {}, blockList = [], gates = [], movers = [], heartsP = [];
   let x = 0;
   const ground = c => { for (let r = GROUND; r < ROWS; r++) put(c, r, '#'); };
   const flat = n => { for (let i = 0; i < n; i++) ground(x++); };
@@ -169,15 +182,37 @@ function buildLevel(table) {
     spikes() { flat(3); const n = rnd(1, 2); for (let i = 0; i < n; i++) { ground(x); put(x, GROUND - 1, '^'); coin(x, GROUND - 4); x++; } flat(3); },
     stairs() { flat(1); for (const h of [1, 2, 3]) for (let k = 0; k < 2; k++) { ground(x); for (let j = 1; j <= h; j++) put(x, GROUND - j, 'B'); coin(x, GROUND - h - 2); x++; } flat(3); },
     platforms() { flat(2); for (let i = 0; i < 7; i++) { if (i >= 2 && i <= 4) { put(x, GROUND - 3, 'B'); coin(x, GROUND - 5); } x++; } flat(2); },
-    enemy() { flat(10); enemies.push({ x: (x - 5) * T, y: GROUND * T - 24, w: 28, h: 24, vx: -60, vy: 0, alive: true, dead: 0 }); },
+    enemy() { flat(10); enemies.push({ kind: 'beetle', x: (x - 5) * T, y: GROUND * T - 24, w: 28, h: 24, vx: -60, vy: 0, alive: true, dead: 0 }); },
     pillars() { flat(2); for (const h of [2, 3]) { ground(x); for (let j = 1; j <= h; j++) put(x, GROUND - j, 'B'); coin(x, GROUND - h - 2); x++; flat(3); } },
+    // nové překážky
+    moverH() { flat(2); const w = 8; movers.push({ kind: 'mh', ax: (x + 1) * T, bx: (x + w - 4) * T, x: (x + 1) * T, y: (GROUND - 1) * T, w: 3 * T, h: 14, ph: Math.random() * 6, sp: 1.1, dx: 0, dy: 0 }); for (const i of [2, 4, 6]) coin(x + i, GROUND - 4); x += w; flat(2); },
+    moverV() { flat(2); const w = 4; movers.push({ kind: 'mv', x: (x + 1) * T, ay: (GROUND - 1) * T, by: (GROUND - 5) * T, y: (GROUND - 1) * T, w: 2 * T, h: 14, ph: Math.random() * 6, sp: 1.3, dx: 0, dy: 0 }); coin(x + 1, GROUND - 7); coin(x + 2, GROUND - 7); x += w; flat(2); },
+    crumble() { flat(2); movers.push(mkCrumble(x + 1, GROUND - 2)); movers.push(mkCrumble(x + 5, GROUND - 3)); coin(x + 2, GROUND - 4); coin(x + 6, GROUND - 5); x += 8; flat(2); },
+    spring() {
+      flat(3); movers.push({ kind: 'spring', x: x * T + 2, y: GROUND * T - 16, w: T - 4, h: 16, squish: 0, dx: 0, dy: 0 }); flat(2);
+      for (let k = 0; k < 2; k++) { ground(x); for (let j = 1; j <= 5; j++) put(x, GROUND - j, 'B'); x++; }
+      if (heartsP.length < 2 && Math.random() < .75) heartsP.push({ x: (x - 2) * T + 16, y: (GROUND - 6) * T + 6, got: false }); else coin(x - 1, GROUND - 6);
+      for (let i = -1; i <= 2; i++) coin(x - 2 + i, GROUND - 9);
+      flat(4);
+    },
+    bees() { flat(12); enemies.push({ kind: 'bee', x: (x - 7) * T, x0: (x - 10) * T, x1: (x - 3) * T, baseY: GROUND * T - 80, y: GROUND * T - 80, w: 26, h: 20, vx: 55, vy: 0, ph: Math.random() * 6, alive: true, dead: 0 }); },
+    hedgehog() { flat(10); enemies.push({ kind: 'hedge', x: (x - 5) * T, y: GROUND * T - 22, w: 30, h: 22, vx: -45, vy: 0, alive: true, dead: 0 }); for (let i = 3; i <= 7; i++) coin(x - i, GROUND - 4); },
   };
-  const names = Object.keys(segs);
+  const easy = ['gap', 'spikes', 'stairs', 'platforms', 'enemy', 'pillars'];
+  const fresh = ['moverH', 'moverV', 'crumble', 'spring', 'bees', 'hedgehog'];
+  const freshQ = shuffle([...fresh]).concat(shuffle([...fresh]));
+  const all = easy.concat(fresh);
   const qs = makeQuestions(table);
+  const mkCrumble = (c, r) => ({ kind: 'crumble', x: c * T, y: r * T, y0: r * T, w: 2 * T, h: 14, t: -1, vy: 0, dx: 0, dy: 0 });
   flat(9);
   let lastSeg = '';
-  qs.forEach(q => {
-    for (let s = 0; s < 2; s++) { let n; do { n = names[rnd(0, names.length - 1)]; } while (n === lastSeg); lastSeg = n; segs[n](); }
+  qs.forEach((q, qi) => {
+    for (let s = 0; s < 2; s++) {
+      let n;
+      if (qi > 0 && s === 1 && freshQ[0] !== lastSeg) n = freshQ.shift();
+      else { const pool = qi === 0 ? easy : all; do { n = pool[rnd(0, pool.length - 1)]; } while (n === lastSeg); }
+      lastSeg = n; segs[n]();
+    }
     flat(2);
     const ch = makeChoices(q[0], q[1]);
     const gate = { col: x + 11, a: q[0], b: q[1], ans: q[0] * q[1], solved: false, tries: 0, blocks: [], open: 0 };
@@ -190,23 +225,24 @@ function buildLevel(table) {
     flat(2);
   });
   flat(6); const flagX = x * T + T / 2; flat(14);
-  return { table, g, coins, enemies, blocks, blockList, gates, width: x, flagX, firstTry: 0, solved: 0 };
+  const theme = THEMES[table === 0 ? THEME_KEYS[rnd(0, 3)] : THEME_KEYS[(table - 1) % 4]];
+  return { table, g, coins, enemies, blocks, blockList, gates, movers, heartsP, theme, width: x, flagX, firstTry: 0, solved: 0, streak: 0, bestStreak: 0 };
 }
 
 // ---------- hráč a stav hry ----------
-const P = { x: 0, y: 0, w: 22, h: 28, vx: 0, vy: 0, onGround: false, face: 1, coyote: 0, buffer: 0, inv: 0, squash: 0, run: 0 };
+const P = { x: 0, y: 0, w: 22, h: 28, vx: 0, vy: 0, onGround: false, face: 1, coyote: 0, buffer: 0, inv: 0, squash: 0, run: 0, on: null, boost: false };
 let state = 'menu', hearts = MAX_HEARTS, score = 0, coinsGot = 0, checkpoint = 2, camX = 0, time = 0, hint = 0, shake = 0, winTimer = 0;
 let particles = [], floats = [];
 
 function startLevel(table) {
   initAudio();
   L = buildLevel(table);
-  hearts = MAX_HEARTS; score = 0; coinsGot = 0; checkpoint = 2; particles = []; floats = []; hint = 5; winTimer = 0;
+  hearts = MAX_HEARTS; score = 0; coinsGot = 0; checkpoint = 2; particles = []; floats = []; hint = 6; winTimer = 0;
   respawn(); camX = 0;
   showOverlay(null); state = 'play';
   $('pauseBtn').classList.remove('hidden');
 }
-function respawn() { P.x = checkpoint * T + 5; P.y = (GROUND - 1) * T - P.h; P.vx = P.vy = 0; P.inv = 1.2; P.face = 1; P.onGround = false; }
+function respawn() { P.x = checkpoint * T + 5; P.y = (GROUND - 1) * T - P.h; P.vx = P.vy = 0; P.inv = 1.2; P.face = 1; P.onGround = false; P.on = null; P.boost = false; }
 
 // ---------- vstup ----------
 const keys = { left: false, right: false, jump: false };
@@ -284,7 +320,7 @@ function win() {
   saveBest(L.table, stars);
   $('winStars').innerHTML = starsHtml(stars);
   const name = L.table === 0 ? 'Mix' : 'násobilku ' + L.table;
-  $('winText').innerHTML = `Zvládl(a) jsi ${name}!<br>Napoprvé správně: <b>${f} z ${n}</b> · Mince: <b>${coinsGot}</b> · Body: <b>${score}</b>`;
+  $('winText').innerHTML = `Zvládl(a) jsi ${name}!<br>Napoprvé správně: <b>${f} z ${n}</b> · Nejdelší série: <b>${L.bestStreak}</b><br>Mince: <b>${coinsGot}</b> · Body: <b>${score}</b>`;
   $('next').textContent = L.table === 0 ? 'Nový mix ▶' : (L.table >= 10 ? 'Zkus Mix ▶' : `Násobilka ${L.table + 1} ▶`);
   showOverlay('win'); $('pauseBtn').classList.add('hidden');
 }
@@ -334,24 +370,43 @@ function hitBlock(c, r) {
   const bx = c * T + T / 2, by = r * T;
   if (b.val === g.ans) {
     b.state = 'ok'; g.solved = true; g.blocks.forEach(o => { if (o !== b) o.state = 'used'; });
-    if (g.tries === 0) { L.firstTry++; score += 100; } else score += 50;
+    if (g.tries === 0) {
+      L.firstTry++; L.streak++; L.bestStreak = Math.max(L.bestStreak, L.streak);
+      const bonus = L.streak >= 3 ? 50 * (L.streak - 2) : 0; score += 100 + bonus;
+      if (L.streak >= 3) setTimeout(() => floatText(`Série ${L.streak}! 🔥 +${bonus}`, bx, by - 60, '#ffb347', 24), 400);
+    } else score += 50;
     L.solved++; sfx.ok(); setTimeout(sfx.gate, 350);
     floatText(`Správně! ${g.a} × ${g.b} = ${g.ans}`, bx, by - 30, '#7dff7d', 26);
     burst(bx, by, '#ffd84a', 16);
     g.open = .001; checkpoint = g.col + 2;
   } else {
-    b.state = 'wrong'; g.tries++; sfx.bad(); shake = .2;
+    b.state = 'wrong'; g.tries++; L.streak = 0; sfx.bad(); shake = .2;
     floatText(`${b.val}? To není ono…`, bx, by - 30, '#ff8a8a', 24);
     burst(bx, by, '#ff5a5a', 8, 150);
     hearts--; if (hearts <= 0) gameOver();
   }
 }
 
+// ---------- pohyblivé věci ----------
+const moverSolid = m => m.kind !== 'spring' && !(m.kind === 'crumble' && m.t > .6);
+function updateMover(m, dt) {
+  const ox = m.x, oy = m.y;
+  if (m.kind === 'mh') { m.ph += dt * m.sp; m.x = m.ax + (m.bx - m.ax) * (.5 - .5 * Math.cos(m.ph)); }
+  else if (m.kind === 'mv') { m.ph += dt * m.sp; m.y = m.ay + (m.by - m.ay) * (.5 - .5 * Math.cos(m.ph)); }
+  else if (m.kind === 'crumble') {
+    if (m.t >= 0) { m.t += dt; if (m.t > .6) { m.vy += GRAV * .6 * dt; m.y += m.vy * dt; } if (m.t > 3.4) { m.t = -1; m.y = m.y0; m.vy = 0; } }
+  } else if (m.kind === 'spring' && m.squish > 0) m.squish -= dt;
+  m.dx = m.x - ox; m.dy = m.y - oy;
+}
+const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
 // ---------- update ----------
 function update(dt) {
   const p = P;
   if (jumpPressed) { p.buffer = .14; jumpPressed = false; }
   p.buffer -= dt;
+  for (const m of L.movers) updateMover(m, dt);
+  if (p.on) { const m = p.on; if (moverSolid(m)) { moveX(p, m.dx); p.y += m.dy; } p.on = null; }
   const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
   if (dir) {
     if (p.vx && Math.sign(p.vx) !== dir) p.vx += dir * FRIC * dt;
@@ -359,14 +414,28 @@ function update(dt) {
   } else { const f = FRIC * dt; p.vx = Math.abs(p.vx) <= f ? 0 : p.vx - Math.sign(p.vx) * f; }
   p.coyote = p.onGround ? .1 : p.coyote - dt;
   if (p.buffer > 0 && p.coyote > 0) { p.vy = -JUMPV; p.buffer = 0; p.coyote = 0; p.onGround = false; sfx.jump(); }
-  if (!keys.jump && p.vy < -280) p.vy = -280;
+  if (!keys.jump && p.vy < -280 && !p.boost) p.vy = -280;
+  if (p.vy >= 0) p.boost = false;
   p.vy = Math.min(p.vy + GRAV * dt, 900);
   if (moveX(p, p.vx * dt)) p.vx = 0;
   if (p.x > L.width * T - p.w) p.x = L.width * T - p.w;
   const was = p.onGround; p.onGround = false;
+  const prevBottom = p.y + p.h;
   const res = moveY(p, p.vy * dt);
   if (res && res.down) { p.onGround = true; if (!was) p.squash = .12; }
   else if (res && res.up && tileAt(res.c, res.r) === 'Q') hitBlock(res.c, res.r);
+  for (const m of L.movers) {
+    if (Math.abs(m.x - p.x) > 200) continue;
+    if (m.kind === 'spring') {
+      if (p.vy >= 0 && overlap(p, m)) { p.vy = -1020; p.boost = true; p.onGround = false; p.coyote = 0; m.squish = .25; sfx.boing(); burst(m.x + 14, m.y, '#ffffff', 6, 120); }
+      continue;
+    }
+    if (!moverSolid(m)) continue;
+    if (p.vy >= 0 && prevBottom <= m.y + 3 && p.y + p.h >= m.y && p.x + p.w > m.x + 2 && p.x < m.x + m.w - 2) {
+      p.y = m.y - p.h; p.vy = 0; p.onGround = true; p.on = m; if (!was) p.squash = .12;
+      if (m.kind === 'crumble' && m.t < 0) { m.t = 0; sfx.crack(); }
+    }
+  }
   if (Math.abs(p.vx) > 10 && p.onGround) p.run += dt * Math.abs(p.vx) / 18;
   p.inv -= dt; p.squash -= dt;
 
@@ -398,20 +467,33 @@ function update(dt) {
   for (const e of L.enemies) {
     if (!e.alive) { e.dead += dt; continue; }
     if (Math.abs(e.x - p.x) > W) continue;
-    e.vy = Math.min(e.vy + GRAV * dt, 900);
-    if (moveX(e, e.vx * dt)) e.vx = -e.vx;
-    moveY(e, e.vy * dt);
-    const ahead = e.vx > 0 ? e.x + e.w + 2 : e.x - 2;
-    if (!solid(tileAt(Math.floor(ahead / T), Math.floor((e.y + e.h + 2) / T)))) e.vx = -e.vx;
-    if (e.y > ROWS * T) e.alive = false;
+    if (e.kind === 'bee') {
+      e.ph += dt * 2.6; e.x += e.vx * dt;
+      if (e.x < e.x0) { e.x = e.x0; e.vx = Math.abs(e.vx); } if (e.x > e.x1) { e.x = e.x1; e.vx = -Math.abs(e.vx); }
+      e.y = e.baseY + Math.sin(e.ph) * 40;
+    } else {
+      e.vy = Math.min(e.vy + GRAV * dt, 900);
+      if (moveX(e, e.vx * dt)) e.vx = -e.vx;
+      moveY(e, e.vy * dt);
+      const ahead = e.vx > 0 ? e.x + e.w + 2 : e.x - 2;
+      if (!solid(tileAt(Math.floor(ahead / T), Math.floor((e.y + e.h + 2) / T)))) e.vx = -e.vx;
+      if (e.y > ROWS * T) e.alive = false;
+    }
     if (p.x < e.x + e.w && p.x + p.w > e.x && p.y < e.y + e.h && p.y + p.h > e.y) {
-      if (p.vy > 0 && p.y + p.h - e.y < 16) { e.alive = false; p.vy = keys.jump ? -560 : -400; score += 20; sfx.stomp(); burst(e.x + 14, e.y + 12, '#b07cff', 10); floatText('+20', e.x + 14, e.y - 10, '#fff'); }
+      const stomp = p.vy > 0 && p.y + p.h - e.y < 16;
+      if (stomp && e.kind === 'hedge') { if (P.inv <= 0) floatText('Au, bodliny! Ježka přeskoč.', e.x + 15, e.y - 20, '#ffb347', 20); hurt(false); p.vy = -520; }
+      else if (stomp) { e.alive = false; p.vy = -560; p.boost = !keys.jump ? false : true; score += 20; sfx.stomp(); burst(e.x + 14, e.y + 12, e.kind === 'bee' ? '#ffd400' : '#b07cff', 10); floatText('+20', e.x + 14, e.y - 10, '#fff'); }
       else hurt();
     }
   }
   // mince
   for (const m of L.coins) if (!m.got && Math.abs(m.x - (p.x + p.w / 2)) < 20 && Math.abs(m.y - (p.y + p.h / 2)) < 24) {
     m.got = true; coinsGot++; score += 10; sfx.coin(); burst(m.x, m.y, '#ffe066', 5, 100);
+  }
+  // srdíčka navíc
+  for (const h of L.heartsP) if (!h.got && Math.abs(h.x - (p.x + p.w / 2)) < 22 && Math.abs(h.y + 10 - (p.y + p.h / 2)) < 26) {
+    h.got = true; sfx.heart(); burst(h.x, h.y + 10, '#ff6b8b', 14, 180);
+    if (hearts < MAX_HEARTS) { hearts++; floatText('+1 srdíčko!', h.x, h.y - 10, '#ff9ab0', 22); } else { score += 50; floatText('+50', h.x, h.y - 10, '#fff'); }
   }
   // cíl
   if (p.x + p.w > L.flagX - 4) { if (winTimer === 0) { burst(L.flagX, (GROUND - 6) * T, '#ffd84a', 30, 300); } winTimer += dt; if (winTimer > .6) win(); }
@@ -430,16 +512,35 @@ function update(dt) {
 // ---------- kreslení ----------
 const clouds = Array.from({ length: 9 }, (_, i) => ({ x: i * 260 + Math.random() * 120, y: 40 + Math.random() * 120, s: .7 + Math.random() * .6 }));
 function drawBg() {
-  const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#62b7ff'); sky.addColorStop(1, '#d4f1ff');
+  const th = L ? L.theme : THEMES.meadow;
+  const sky = ctx.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, th.sky[0]); sky.addColorStop(1, th.sky[1]);
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#fff6b0'; ctx.beginPath(); ctx.arc(820, 80, 42, 0, 7); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.9)';
+  if (th.night) {
+    for (const st of starsBg) { ctx.globalAlpha = .5 + .5 * Math.sin(time * 2 + st.p); ctx.fillStyle = '#fff'; ctx.fillRect(((st.x - camX * .05) % W + W) % W, st.y, st.s * 2, st.s * 2); }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = th.sun; ctx.beginPath(); ctx.arc(W - 140, 80, 34, 0, 7); ctx.fill();
+    ctx.fillStyle = th.sky[0]; ctx.beginPath(); ctx.arc(W - 126, 70, 30, 0, 7); ctx.fill();
+  } else { ctx.fillStyle = th.sun; ctx.beginPath(); ctx.arc(W - 140, 80, 42, 0, 7); ctx.fill(); }
+  ctx.fillStyle = th.night ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.9)';
   for (const c of clouds) {
     const x = ((c.x - camX * .15) % 2340 + 2340) % 2340 - 200;
     ctx.beginPath(); ctx.arc(x, c.y, 22 * c.s, 0, 7); ctx.arc(x + 26 * c.s, c.y - 12 * c.s, 28 * c.s, 0, 7); ctx.arc(x + 56 * c.s, c.y, 22 * c.s, 0, 7); ctx.fill();
   }
-  hills(.25, 330, 90, '#9ed6a0', 420);
-  hills(.5, 390, 70, '#6fbf73', 300);
+  if (th.peaks) { // zasněžené štíty
+    ctx.fillStyle = '#a9c3de';
+    for (let i = -1; i < 6; i++) { const px = i * 260 - ((camX * .12) % 260); ctx.beginPath(); ctx.moveTo(px, 360); ctx.lineTo(px + 130, 170); ctx.lineTo(px + 260, 360); ctx.fill(); }
+    ctx.fillStyle = '#fff';
+    for (let i = -1; i < 6; i++) { const px = i * 260 - ((camX * .12) % 260); ctx.beginPath(); ctx.moveTo(px + 92, 225); ctx.lineTo(px + 130, 170); ctx.lineTo(px + 168, 225); ctx.lineTo(px + 145, 212); ctx.lineTo(px + 130, 228); ctx.lineTo(px + 112, 210); ctx.fill(); }
+  }
+  hills(.25, 330, 90, th.h1, 420);
+  if (th.cactus) {
+    for (let i = -1; i < 8; i++) {
+      const cx = i * 190 - ((camX * .4) % 190) + 60, cy = 380;
+      ctx.fillStyle = '#4f8a3c'; rr(cx - 7, cy - 60, 14, 64, 7); ctx.fill(); rr(cx - 24, cy - 40, 10, 24, 5); ctx.fill(); rr(cx + 14, cy - 50, 10, 26, 5); ctx.fill();
+      ctx.fillRect(cx - 20, cy - 22, 14, 8); ctx.fillRect(cx + 6, cy - 30, 14, 8);
+    }
+  }
+  hills(.5, 390, 70, th.h2, 300);
 }
 function hills(par, base, amp, color, period) {
   ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, H);
@@ -448,10 +549,11 @@ function hills(par, base, amp, color, period) {
 }
 function drawTile(ch, c, r, x, y) {
   if (ch === '#') {
-    ctx.fillStyle = '#a0642c'; ctx.fillRect(x, y, T, T);
-    ctx.fillStyle = '#8a5322'; ctx.fillRect(x + ((c * 7) % 20) + 3, y + ((r * 11) % 18) + 6, 5, 4); ctx.fillRect(x + ((c * 13) % 18) + 8, y + ((r * 5) % 14) + 14, 4, 4);
+    const th = L.theme;
+    ctx.fillStyle = th.dirt; ctx.fillRect(x, y, T, T);
+    ctx.fillStyle = th.dirt2; ctx.fillRect(x + ((c * 7) % 20) + 3, y + ((r * 11) % 18) + 6, 5, 4); ctx.fillRect(x + ((c * 13) % 18) + 8, y + ((r * 5) % 14) + 14, 4, 4);
     const above = tileAt(c, r - 1);
-    if (above !== '#') { ctx.fillStyle = '#4cc24c'; ctx.fillRect(x, y, T, 9); ctx.fillStyle = '#3aa33a'; for (let i = 0; i < 4; i++) ctx.fillRect(x + i * 8 + 2, y + 9, 4, 3); }
+    if (above !== '#') { ctx.fillStyle = th.grass; ctx.fillRect(x, y, T, 9); ctx.fillStyle = th.grass2; for (let i = 0; i < 4; i++) ctx.fillRect(x + i * 8 + 2, y + 9, 4, 3); }
   } else if (ch === 'B') {
     ctx.fillStyle = '#d0703a'; ctx.fillRect(x, y, T, T);
     ctx.fillStyle = '#8f431c'; ctx.fillRect(x, y + 15, T, 2); ctx.fillRect(x, y + 31, T, 1); ctx.fillRect(x + 15, y, 2, 15); ctx.fillRect(x + 7, y + 17, 2, 15); ctx.fillRect(x + 23, y + 17, 2, 15);
@@ -521,7 +623,7 @@ function drawPlayer() {
   ctx.strokeStyle = '#3b1a00'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(7, -16, 3, .2, Math.PI - .4); ctx.stroke();
   ctx.restore();
 }
-function drawEnemy(e) {
+function drawBeetle(e) {
   const x = e.x - camX, y = e.y;
   if (x < -40 || x > W + 40) return;
   if (!e.alive) {
@@ -536,6 +638,56 @@ function drawEnemy(e) {
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + 9 + lx, y + 12, 4, 0, 7); ctx.arc(x + 19 + lx, y + 12, 4, 0, 7); ctx.fill();
   ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x + 10 + lx, y + 12, 2, 0, 7); ctx.arc(x + 20 + lx, y + 12, 2, 0, 7); ctx.fill();
 }
+function drawEnemy(e) {
+  if (!e.kind || e.kind === 'beetle') return drawBeetle(e);
+  const x = e.x - camX, y = e.y;
+  if (x < -40 || x > W + 40) return;
+  if (!e.alive) { if (e.dead > .5) return; ctx.globalAlpha = 1 - e.dead * 2; }
+  if (e.kind === 'bee') {
+    const f = e.vx > 0 ? 1 : -1, flap = Math.sin(time * 40) * 5;
+    ctx.save(); ctx.translate(x + 13, y + 10); ctx.scale(f, 1);
+    ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.ellipse(-3, -9, 6, 9 + flap * .4, -.3, 0, 7); ctx.ellipse(4, -9, 5, 8 - flap * .4, .3, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffd400'; ctx.beginPath(); ctx.ellipse(0, 0, 13, 10, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#222'; ctx.fillRect(-6, -9, 4, 18); ctx.fillRect(1, -10, 4, 20);
+    ctx.beginPath(); ctx.moveTo(-13, 0); ctx.lineTo(-19, 2); ctx.lineTo(-12, 4); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(8, -2, 4, 0, 7); ctx.fill(); ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(9, -2, 2, 0, 7); ctx.fill();
+    ctx.restore();
+  } else if (e.kind === 'hedge') {
+    const f = e.vx > 0 ? 1 : -1, step = Math.sin(time * 10 + e.x) * 2;
+    ctx.save(); ctx.translate(x + 15, y + 22); ctx.scale(f, 1);
+    ctx.fillStyle = '#3b2412'; ctx.fillRect(-10, -5 + step, 6, 5); ctx.fillRect(4, -5 - step, 6, 5);
+    ctx.fillStyle = '#4a2e17';
+    for (let i = 0; i < 7; i++) { const a = Math.PI * (1.05 + i * .13); ctx.beginPath(); ctx.moveTo(Math.cos(a - .18) * 12 - 2, Math.sin(a - .18) * 12 - 6); ctx.lineTo(Math.cos(a) * 22 - 2, Math.sin(a) * 20 - 6); ctx.lineTo(Math.cos(a + .18) * 12 - 2, Math.sin(a + .18) * 12 - 6); ctx.fill(); }
+    ctx.fillStyle = '#8b5a2b'; ctx.beginPath(); ctx.ellipse(-2, -10, 14, 11, 0, Math.PI, 0); ctx.lineTo(12, -4); ctx.lineTo(-16, -4); ctx.fill();
+    ctx.fillStyle = '#e8c49a'; ctx.beginPath(); ctx.ellipse(10, -8, 7, 6, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ff7a9c'; ctx.beginPath(); ctx.arc(17, -8, 2.5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(10, -11, 1.8, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+function drawMover(m) {
+  const x = m.x - camX; if (x < -120 || x > W + 120 || m.y > ROWS * T) return;
+  if (m.kind === 'spring') {
+    const s = m.squish > 0 ? Math.sin(m.squish / .25 * Math.PI) : 0, top = m.y + 7 * s;
+    ctx.strokeStyle = '#555c6b'; ctx.lineWidth = 3; ctx.beginPath();
+    const yb = m.y + m.h; for (let i = 0; i <= 4; i++) { const yy = top + 5 + (yb - top - 5) * i / 4; ctx.lineTo(x + (i % 2 ? 6 : m.w - 6), yy); } ctx.stroke();
+    ctx.fillStyle = '#555c6b'; ctx.fillRect(x + 2, yb - 3, m.w - 4, 3);
+    rr(x - 2, top - 1, m.w + 4, 7, 3); ctx.fillStyle = '#ff4d6d'; ctx.fill(); ctx.fillStyle = '#ffb3c1'; ctx.fillRect(x + 2, top, m.w - 4, 2);
+    return;
+  }
+  if (m.kind === 'crumble') {
+    const sh = m.t >= 0 && m.t < .6 ? (Math.random() - .5) * 4 : 0;
+    ctx.globalAlpha = m.t > .6 ? Math.max(0, 1 - (m.t - .6) * 1.2) : 1;
+    rr(x + sh, m.y, m.w, m.h + 4, 4); ctx.fillStyle = '#c9a27a'; ctx.fill(); ctx.strokeStyle = '#7d5a3a'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + sh + 14, m.y + 2); ctx.lineTo(x + sh + 20, m.y + 9); ctx.lineTo(x + sh + 16, m.y + 16); ctx.moveTo(x + sh + 44, m.y + 3); ctx.lineTo(x + sh + 40, m.y + 10); ctx.stroke();
+    ctx.globalAlpha = 1; return;
+  }
+  rr(x, m.y, m.w, m.h, 5); ctx.fillStyle = '#5b6b86'; ctx.fill(); ctx.strokeStyle = '#2e3a52'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#ffd84a'; ctx.fillRect(x + 4, m.y + 2, m.w - 8, 3);
+  ctx.fillStyle = '#c8d3e6'; for (let i = 8; i < m.w; i += 22) { ctx.beginPath(); ctx.arc(x + i, m.y + 9, 2, 0, 7); ctx.fill(); }
+  txt(m.kind === 'mh' ? '◀ ▶' : '▲▼', x + m.w / 2, m.y + 26, 12, 'rgba(255,255,255,.75)');
+}
 function drawHeart(x, y, full) {
   ctx.beginPath(); ctx.moveTo(x, y + 6); ctx.bezierCurveTo(x, y, x - 10, y, x - 10, y + 6); ctx.bezierCurveTo(x - 10, y + 12, x, y + 16, x, y + 20);
   ctx.bezierCurveTo(x, y + 16, x + 10, y + 12, x + 10, y + 6); ctx.bezierCurveTo(x + 10, y, x, y, x, y + 6);
@@ -549,6 +701,8 @@ function draw() {
   for (const g of L.gates) drawSign(g);
   const cStart = Math.floor(camX / T) - 1, cEnd = cStart + Math.ceil(W / T) + 2;
   for (let r = 0; r < ROWS; r++) for (let c = cStart; c <= cEnd; c++) { const ch = tileAt(c, r); if (ch && c >= 0) drawTile(ch, c, r, Math.round(c * T - camX), r * T); }
+  for (const m of L.movers) drawMover(m);
+  for (const h of L.heartsP) if (!h.got) { const hx = h.x - camX; if (hx > -30 && hx < W + 30) { ctx.save(); ctx.translate(hx, h.y + Math.sin(time * 4) * 4); const sc = 1 + Math.sin(time * 6) * .08; ctx.scale(sc * 1.2, sc * 1.2); drawHeart(0, -10, true); ctx.restore(); } }
   // cíl
   const fx = L.flagX - camX;
   if (fx > -100 && fx < W + 100) {
@@ -567,6 +721,7 @@ function draw() {
   }
   for (const e of L.enemies) drawEnemy(e);
   drawPlayer();
+  if (L.theme.snow) { ctx.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 70; i++) { const sx = ((i * 137.5 + Math.sin(time + i) * 18 - camX * .6) % W + W) % W, sy = ((i * 53 + time * (30 + (i % 3) * 14)) % H); ctx.beginPath(); ctx.arc(sx, sy, 1.5 + (i % 3), 0, 7); ctx.fill(); } }
   for (const q of particles) { ctx.globalAlpha = Math.min(1, q.life * 2); ctx.fillStyle = q.color; ctx.fillRect(q.x - camX - q.size / 2, q.y - q.size / 2, q.size, q.size); }
   ctx.globalAlpha = 1;
   for (const f of floats) { ctx.globalAlpha = Math.min(1, f.life * 1.5); txt(f.text, f.x - camX, f.y, f.size, f.color); }
@@ -575,6 +730,7 @@ function draw() {
 
   // HUD
   for (let i = 0; i < MAX_HEARTS; i++) drawHeart(28 + i * 28, 14, i < hearts);
+  if (L.streak >= 2) txt(`🔥 Série ${L.streak}`, 16, 52, 17, '#ffb347', 'left');
   txt(L.table === 0 ? 'Mix' : `Násobilka ${L.table}`, W / 2, 26, 24, '#ffd84a');
   txt(`Brány: ${L.solved}/${L.gates.length}`, W / 2, 54, 18, '#fff');
   const hx = Math.max(W - 210, W / 2 + 125);
@@ -586,7 +742,7 @@ function draw() {
   if (hint > 0) {
     ctx.globalAlpha = Math.min(1, hint);
     rr(W / 2 - 300, 78, 600, 44, 12); ctx.fillStyle = 'rgba(29,43,83,.85)'; ctx.fill();
-    txt('Vyskoč zespodu do kostky se správným výsledkem!', W / 2, 100, 20, '#fff');
+    txt(hint > 3.5 ? 'Svět: ' + L.theme.name : 'Vyskoč zespodu do kostky se správným výsledkem!', W / 2, 100, hint > 3.5 ? 24 : 20, hint > 3.5 ? '#ffd84a' : '#fff');
     ctx.globalAlpha = 1;
   } else if (next && next.col * T - P.x < 900 && next.col * T - P.x > -50) {
     rr(W / 2 - 110, 74, 220, 46, 12); ctx.fillStyle = 'rgba(29,43,83,.8)'; ctx.fill();
