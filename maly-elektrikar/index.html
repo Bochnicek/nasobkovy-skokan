@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Malý elektrikář – hra na zapojování obvodů</title>
+  <meta name="description" content="Dětská hra: zapoj baterii, žárovky, vypínače a maják podle schématu a rozsviť světla.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💡</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="logo">💡 Malý elektrikář</div>
+    <div class="spacer"></div>
+    <button id="btnHelp" class="ghost">❓ Jak hrát</button>
+  </header>
+
+  <main>
+    <nav id="levelsCard" class="card" aria-label="Úkoly">
+      <div class="cap">📋 Úkoly</div>
+      <div id="levels"></div>
+    </nav>
+
+    <section id="work">
+      <div id="taskBar">
+        <div class="tb-text">
+          <div class="tb-head"><span id="lvNum" class="lv-num"></span> <h1 id="lvTitle"></h1></div>
+          <p id="lvTask"></p>
+        </div>
+        <details id="legend" class="legend">
+          <summary>🔣 Značky</summary>
+          <ul id="legendList" class="card"></ul>
+        </details>
+      </div>
+      <div id="feedback"></div>
+      <div id="stage">
+        <div id="boardWrap">
+          <svg id="board" aria-label="Pracovní stůl"></svg>
+          <div id="schemaCard" class="card">
+            <button id="schemaToggle" class="cap">📐 Schéma <span>▾</span></button>
+            <svg id="schema" viewBox="0 -5 320 245" role="img" aria-label="Schéma obvodu"></svg>
+          </div>
+          <div id="status"></div>
+          <div id="zoom">
+            <button id="zoomIn" title="Přiblížit">＋</button>
+            <button id="zoomOut" title="Oddálit">－</button>
+            <button id="zoomFit" title="Celý stůl">⤢</button>
+            <button id="bigBoard" title="Velký stůl">⛶</button>
+          </div>
+        </div>
+        <div id="tools">
+          <div id="palette" class="card">
+            <div class="cap">🧰 Krabička <small>přetáhni na stůl, zpátky = odebrat</small></div>
+            <div id="paletteItems"></div>
+          </div>
+          <div id="actions">
+            <button id="btnCheck" class="primary">✔ Zkontrolovat</button>
+            <button id="btnClear" class="ghost">🧹 Vyčistit stůl</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="helpModal" class="modal" hidden>
+    <div class="dialog">
+      <h2>Ahoj, malý elektrikáři! 👷</h2>
+      <ol>
+        <li><b>Podívej se na schéma</b> v rohu stolu. Ukazuje, jak mají být součástky zapojené.</li>
+        <li><b>Přetáhni součástky</b> z krabičky na stůl.</li>
+        <li><b>Natáhni drát:</b> klepni na zlatý kroužek (kontakt) a potom na druhý kontakt nebo na součástku. Na počítači můžeš drát i táhnout myší.</li>
+        <li><b>Klepni na vypínač</b> a přepneš ho. Klepnutím na součástku ji vybereš: ⟳ otočí, 🗑 odebere.</li>
+        <li><b>Klepni na drát</b> a tlačítkem ✕ ho smažeš.</li>
+        <li><b>Přiblížení:</b> roztáhni stůl dvěma prsty, kolečkem myši, nebo tlačítky <b>＋ －</b>. Posouvá se tažením po prázdném místě. Tlačítko <b>⛶</b> udělá stůl přes celou obrazovku.</li>
+        <li>Až bude hotovo, stiskni <b>✔ Zkontrolovat</b>.</li>
+      </ol>
+      <p class="tip">⚠️ Nikdy nespojuj plus a mínus baterie jen drátem. To je zkrat!<br>Skutečnou elektřinu ze zásuvky nikdy nezkoušej, je nebezpečná.</p>
+      <button id="helpClose" class="primary">Jdeme na to!</button>
+    </div>
+  </div>
+
+  <div id="winModal" class="modal" hidden>
+    <div class="dialog win">
+      <div class="big">⭐</div>
+      <h2>Výborně, svítí to!</h2>
+      <p id="winText"></p>
+      <div class="row">
+        <button id="winStay" class="ghost">Zůstat tady</button>
+        <button id="winNext" class="primary">Další úkol ▶</button>
+      </div>
+    </div>
+  </div>
+  <div id="confetti"></div>
+
+  <script src="levels.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

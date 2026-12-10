@@ -9,3 +9,9 @@ Hrát: https://bochnicek.github.io/nasobkovy-skokan/
 - Překážky: propasti, bodáky, schody, jezdící a padající plošinky, trampolíny, brouci, včelky a ježci (na ty neskákat!), srdíčka navíc
 - Ovládání: šipky + mezerník, na mobilu a tabletu dotyková tlačítka (na výšku i na šířku)
 - Jeden soubor `index.html`, bez závislostí
+
+## Malý elektrikář
+
+Dětská hra na zapojování elektrických obvodů podle schématu (baterie, žárovky, vypínače, LED, tranzistor, elektromagnet, blikač, časovač…).
+
+Hrát: https://bochnicek.github.io/nasobkovy-skokan/maly-elektrikar/
