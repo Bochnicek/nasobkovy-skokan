@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#8fd3ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Stavitel">
+<meta name="format-detection" content="telephone=no">
+<title>Kostkový stavitel – stavění z kostek a malá násobilka</title>
+<meta name="description" content="Stav si vlastní ostrov z kostek. Kostky získáváš za správné výsledky malé násobilky.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧱</text></svg>">
+<style>
+*{box-sizing:border-box;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#8fd3ff;position:fixed;inset:0;font-family:'Trebuchet MS','Segoe UI',system-ui,-apple-system,sans-serif;color:#1d2b44;touch-action:none}
+canvas#c{position:fixed;inset:0;display:block;touch-action:none}
+button{font-family:inherit;cursor:pointer;touch-action:manipulation}
+.hidden{display:none!important}
+
+#top{position:fixed;left:0;right:0;top:0;display:flex;align-items:flex-start;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));pointer-events:none;z-index:5}
+#top > *{pointer-events:auto}
+.ib{background:#fffffff0;border:none;border-radius:14px;min-width:44px;height:44px;padding:0 10px;font-size:20px;box-shadow:0 4px 0 #0002;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit;font-weight:700}
+.ib:active{transform:translateY(2px);box-shadow:0 2px 0 #0002}
+.left{display:flex;gap:6px;flex-direction:column}
+#task{flex:1;display:flex;flex-direction:column;align-items:center;margin:0 auto;max-width:420px}
+#task .card{background:#fffffff2;border-radius:18px;padding:6px 16px 8px;box-shadow:0 5px 0 #0002;text-align:center;border:4px solid #ffd84a}
+#task .lbl{font-size:14px;font-weight:700;color:#7a5a00}
+#taskQ{font-size:clamp(28px,7vw,40px);font-weight:900;letter-spacing:1px;line-height:1.05;color:#1d2b44}
+#task.bump .card{animation:bump .5s}
+@keyframes bump{0%,100%{transform:scale(1)}30%{transform:scale(1.15) rotate(-2deg)}60%{transform:scale(.95) rotate(1deg)}}
+#btnFind{margin-top:6px;font-size:15px;height:36px}
+.right{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.stat{background:#fffffff0;border-radius:14px;padding:6px 10px;font-weight:800;font-size:18px;box-shadow:0 4px 0 #0002;white-space:nowrap}
+
+#bottom{position:fixed;left:0;right:0;bottom:0;padding:0 max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));display:flex;gap:8px;align-items:flex-end;z-index:5;pointer-events:none}
+#bottom > *{pointer-events:auto}
+#modes{display:flex;flex-direction:column;gap:6px}
+.mode{border:none;border-radius:14px;height:52px;padding:0 12px;font-size:17px;font-weight:800;background:#ffffffd0;color:#1d2b44;box-shadow:0 4px 0 #0002;white-space:nowrap}
+.mode.on{background:#ffd84a;box-shadow:0 4px 0 #c99a00;outline:3px solid #fff}
+#btnDig.on{background:#ff9f7a;box-shadow:0 4px 0 #c4512b}
+#hotbar{flex:1;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:6px;background:#1d2b44b8;border-radius:16px;scrollbar-width:none;touch-action:pan-x;-webkit-overflow-scrolling:touch}
+#hotbar::-webkit-scrollbar{display:none}
+.slot{position:relative;flex:0 0 auto;width:64px;height:74px;border:3px solid transparent;border-radius:12px;background:#ffffff22;padding:4px 0 0;display:flex;flex-direction:column;align-items:center;color:#fff}
+.slot img{width:40px;height:40px;image-rendering:pixelated;border-radius:4px;box-shadow:0 2px 0 #0005}
+.slot .nm{font-size:11px;margin-top:2px;font-weight:700;white-space:nowrap}
+.slot .cnt{position:absolute;top:0;right:2px;background:#ffd84a;color:#4a3300;border-radius:9px;min-width:22px;padding:0 4px;font-size:13px;font-weight:900;line-height:18px}
+.slot.sel{border-color:#ffd84a;background:#ffffff40}
+.slot.empty img{filter:grayscale(1) brightness(.7)}
+.slot.empty .cnt{background:#bbb;color:#444}
+
+#toast{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.8);background:#fff;border-radius:18px;padding:12px 20px;font-size:20px;font-weight:700;text-align:center;box-shadow:0 8px 30px #0004;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:8;max-width:88vw}
+#toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#toast.good{border:5px solid #4caf50}
+#toast.bad{border:5px solid #ff7043}
+
+.overlay{position:fixed;inset:0;z-index:20;background:#1d2b44d8;display:flex;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));overflow-y:auto;touch-action:pan-y}
+.panel{background:#fff;border-radius:24px;padding:20px 22px;max-width:520px;width:100%;box-shadow:0 10px 0 #0003;margin:auto}
+.panel h1,.panel h2{margin:0 0 8px;text-align:center}
+.panel h1{font-size:clamp(28px,7vw,38px);color:#e07b00;text-shadow:0 3px 0 #ffd84a}
+.panel ul{padding-left:0;list-style:none;margin:10px 0 14px}
+.panel li{margin:8px 0;font-size:17px;line-height:1.35;display:flex;gap:10px}
+.panel li span:first-child{font-size:24px;flex:0 0 32px;text-align:center}
+.big{display:block;width:100%;border:none;border-radius:16px;padding:14px;font-size:22px;font-weight:900;background:#4caf50;color:#fff;box-shadow:0 5px 0 #2e7d32;margin-top:8px}
+.big.alt{background:#ff9f7a;box-shadow:0 5px 0 #c4512b;font-size:18px}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 #0003}
+#tables{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0 6px}
+.tb{border:none;border-radius:12px;height:50px;font-size:20px;font-weight:900;background:#e8edf5;color:#7a8699;box-shadow:0 4px 0 #0002}
+.tb.on{background:#ffd84a;color:#4a3300;box-shadow:0 4px 0 #c99a00}
+.note{font-size:14px;color:#5a6478;text-align:center;margin:6px 0}
+
+@media (max-width:560px){
+  .mode{height:46px;font-size:15px;padding:0 8px}
+  .slot{width:56px;height:68px}
+  .slot img{width:34px;height:34px}
+  .stat{font-size:16px;padding:5px 8px}
+}
+@media (max-height:460px){
+  #taskQ{font-size:26px}
+  #task .lbl{display:none}
+  .mode{height:40px}
+  .slot{height:60px;width:54px}
+  .slot img{width:30px;height:30px}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="top">
+  <div class="left">
+    <a class="ib" href="../" title="Zpět na hry">🏠</a>
+    <button class="ib" id="btnHelp" title="Jak hrát">❓</button>
+    <button class="ib" id="btnSettings" title="Nastavení">⚙️</button>
+  </div>
+  <div id="task">
+    <div class="card">
+      <div class="lbl">Ťukni na kostku s výsledkem:</div>
+      <div id="taskQ"></div>
+    </div>
+    <button class="ib" id="btnFind">🔎 Kde jsou kostky?</button>
+  </div>
+  <div class="right">
+    <div class="stat" title="Body">⭐ <span id="score">0</span></div>
+    <div class="stat" title="Správně za sebou">🔥 <span id="streak">0</span></div>
+  </div>
+</div>
+
+<div id="bottom">
+  <div id="modes">
+    <button class="mode on" id="btnBuild">🧱 Stavět</button>
+    <button class="mode" id="btnDig">⛏️ Bourat</button>
+  </div>
+  <div id="hotbar"></div>
+</div>
+
+<div id="toast"></div>
+
+<div class="overlay hidden" id="help">
+  <div class="panel">
+    <h1>🧱 Kostkový stavitel</h1>
+    <ul>
+      <li><span>🔢</span><span>Na ostrově poskakují <b>kostky s čísly</b>. Nahoře je příklad. Ťukni na kostku se správným výsledkem.</span></li>
+      <li><span>🎁</span><span>Za správnou odpověď dostaneš <b>nové kostky</b> na stavění (napoprvé 8, jinak 4).</span></li>
+      <li><span>🧱</span><span>Dole si vyber kostku a ťukni na místo, kam ji chceš položit.</span></li>
+      <li><span>⛏️</span><span>V režimu <b>Bourat</b> kostky odebíráš a vrací se ti zpátky. Podržením prstu uděláš opak toho, co je zapnuté.</span></li>
+      <li><span>👆</span><span>Tažením jedním prstem otáčíš ostrovem, dvěma prsty ho přibližuješ a posouváš.</span></li>
+      <li><span>💾</span><span>Stavba se sama ukládá, příště na ní můžeš pokračovat.</span></li>
+    </ul>
+    <button class="big" id="btnStart">▶ Jdeme stavět!</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="settings">
+  <div class="panel">
+    <h2>⚙️ Nastavení</h2>
+    <p class="note">Které násobilky chceš procvičovat?</p>
+    <div id="tables"></div>
+    <button class="big" id="btnCloseSettings">✔ Hotovo</button>
+    <button class="big alt" id="btnNewWorld">🌱 Nový ostrov</button>
+    <p class="note">Na počítači: myš otáčí, kolečko přibližuje, pravé tlačítko bourá, šipky a klávesy 1–9 taky fungují.</p>
+  </div>
+</div>
+
+<script src="game.js?v=1"></script>
+</body>
+</html>

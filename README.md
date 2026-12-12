@@ -19,3 +19,16 @@ Hrát: https://bochnicek.github.io/nasobkovy-skokan/skokan/
 Dětská hra na zapojování elektrických obvodů podle schématu (baterie, žárovky, vypínače, LED, tranzistor, elektromagnet, blikač, časovač…).
 
 Hrát: https://bochnicek.github.io/nasobkovy-skokan/maly-elektrikar/
+
+## Kostkový stavitel
+
+3D stavění z kostek na malém ostrově. Na ostrově poskakují kostky s čísly a nahoře je příklad z malé násobilky. Za ťuknutí na kostku se správným výsledkem dostane hráč nové kostky na stavění.
+
+Hrát: https://bochnicek.github.io/nasobkovy-skokan/stavitel/
+
+- 14 druhů kostek (tráva, kámen, prkna, cihly, sklo, voda, barevné…), stavění a bourání
+- Výběr násobilek ×1 až ×10 v nastavení, body a série správných odpovědí
+- Ovládání: jeden prst otáčí, dva prsty přibližují a posouvají, ťuknutí staví, podržení bourá
+- Stavba se ukládá v prohlížeči (localStorage)
+- Zdroj je `stavitel/src/main.js` (Three.js). `stavitel/game.js` je z něj sestavený přes esbuild:
+  `npx esbuild stavitel/src/main.js --bundle --minify --format=iife --target=es2019,safari15 --outfile=stavitel/game.js` (s nainstalovaným balíčkem `three`)
