@@ -2,8 +2,9 @@
 
 Dětská hra na zapojování jednoduchých elektrických obvodů. Hráč vidí schéma, přetáhne
 součástky z krabičky na stůl (baterie, žárovky různých barev, vypínače, přepínače, maják,
-rezistory, diody, LED, tranzistor, elektromagnet se sponkou, ventilátor, tlačítko, bzučák,
-blikač, časovač a relé)
+rezistory, diody, LED, tranzistory NPN a PNP, elektromagnet se sponkou, ventilátor, tlačítko,
+rozpínací tlačítko, bzučák, blikač, časovač, relé, potenciometr, pojistka, fotorezistor,
+solární článek, ampérmetr a voltmetr)
 a propojí jejich kontakty dráty. Obvod se počítá „naživo“: žárovky svítí podle skutečného
 proudu, při zkratu se ozve varování a příliš velké napětí žárovku přepálí.
 
@@ -26,6 +27,13 @@ proudu, při zkratu se ozve varování a příliš velké napětí žárovku př
 16. Světlo s časovačem
 17. Domovní zvonek (tlačítko, bzučák, LED)
 18. Relé
+19. Světlo v ledničce (rozpínací tlačítko)
+20. Stmívač s potenciometrem
+21. Pojistka proti zkratu
+22. Měříme proud a napětí (ampérmetr, voltmetr)
+23. Solární článek
+24. Noční lampička (fotorezistor a tranzistor)
+25. Tranzistor PNP
 + Volná dílna bez úkolů se všemi součástkami a přehledem schematických značek
 
 Na telefonu se dráty natahují klepnutím na kontakt a pak na druhý kontakt (nebo na součástku). Stůl jde přiblížit dvěma prsty, kolečkem myši nebo tlačítky ＋ －, posouvat tažením po prázdném místě a tlačítkem ⛶ roztáhnout přes celou obrazovku.

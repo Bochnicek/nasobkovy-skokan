@@ -120,6 +120,8 @@ main { flex: 1; display: grid; grid-template-columns: 220px 1fr; gap: 12px; padd
 .pol.minus { fill: #1d2b44; }
 .pol.tl { font-size: 15px; fill: #37474f; }
 .tr-text { fill: #fff; font-size: 11px; font-weight: 800; }
+.meter-text { font: 800 15px ui-monospace, Menlo, Consolas, monospace; fill: #1b3a0a; }
+.meter-sym { font-size: 15px; font-weight: 900; fill: #3e2723; }
 .smoke { font-size: 22px; }
 .field { fill: none; stroke: #7e57c2; stroke-width: 2; stroke-dasharray: 5 6; opacity: .55; animation: flow 1.2s linear infinite; pointer-events: none; }
 .term.target .term-dot { stroke: #1e88e5; }

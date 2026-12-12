@@ -18,10 +18,18 @@
   const LED_I = 0.02;     // jmenovitý proud LED
   const BETA = 150, VBE = 0.7, R_BE = 1, VCESAT = 0.2, R_CE = 0.5;
   const BURN = { lamp: 1.55, beacon: 1.55, led: 2.2 };
+  const FUSE_A = 1.5;     // pojistka se přepálí nad tímto proudem
+  const POT_R = [1, 10, 40];               // potenciometr: naplno, napůl, slabě
+  const POT_NAMES = ['naplno', 'napůl', 'slabě'];
+  const LDR_R = { light: 100, dark: 100000 }; // fotorezistor na světle a ve tmě
+  const R_SOL = 2;        // vnitřní odpor solárního článku
+  const R_VM = 1e4;       // voltmetr má velký odpor
   const FLASH_MS = 500;   // blikač: půl sekundy sepnuto, půl rozepnuto
   const TIMER_MS = 5000;  // časovač drží 5 sekund
   const LOADS = new Set(['lamp', 'beacon', 'magnet', 'motor', 'buzzer']);
-  const CONTROLS = new Set(['switch', 'changeover', 'button', 'flasher', 'timer']); // co kontrola úkolu zkouší přepínat
+  const CONTROLS = new Set(['switch', 'changeover', 'button', 'nbutton', 'flasher', 'timer', 'pot', 'ldr', 'solar']); // co kontrola úkolu zkouší přepínat
+  const isPush = p => p && (p.type === 'button' || p.type === 'nbutton');
+  const isSource = p => p.type === 'battery' || p.type === 'solar';
 
   const COLORS = {
     white: '#fff6c9', yellow: '#ffd83a', red: '#ff4545',
@@ -32,9 +40,12 @@
   };
   const TYPE_NAMES = {
     battery: 'Baterie', lamp: 'Žárovka', switch: 'Vypínač', changeover: 'Přepínač', beacon: 'Maják',
-    resistor: 'Rezistor', diode: 'Dioda', led: 'LED', transistor: 'Tranzistor', magnet: 'Elektromagnet', motor: 'Ventilátor',
+    resistor: 'Rezistor', diode: 'Dioda', led: 'LED', transistor: 'Tranzistor NPN', pnp: 'Tranzistor PNP', magnet: 'Elektromagnet', motor: 'Ventilátor',
     flasher: 'Blikač', timer: 'Časovač', button: 'Tlačítko', buzzer: 'Bzučák', relay: 'Relé',
+    nbutton: 'Rozpínací tlačítko', pot: 'Potenciometr', fuse: 'Pojistka', ldr: 'Fotorezistor', solar: 'Solární článek',
+    ammeter: 'Ampérmetr', voltmeter: 'Voltmetr',
   };
+  const lname = t => (t === 'led' ? 'LED' : TYPE_NAMES[t].charAt(0).toLowerCase() + TYPE_NAMES[t].slice(1));
   // jak o výstupu mluvit v kontrole
   const VERBS = {
     lamp: { noun: 'Žárovka', inf: 'svítit', yes: 'svítí', no: 'nesvítí' },
@@ -43,6 +54,8 @@
     magnet: { noun: 'Elektromagnet', inf: 'přitahovat sponku', yes: 'přitahuje', no: 'nepřitahuje' },
     motor: { noun: 'Ventilátor', inf: 'točit se', yes: 'točí se', no: 'netočí se' },
     buzzer: { noun: 'Bzučák', inf: 'bzučet', yes: 'bzučí', no: 'nebzučí' },
+    ammeter: { noun: 'Ampérmetr', inf: 'ukazovat proud', yes: 'ukazuje proud', no: 'ukazuje nulu' },
+    voltmeter: { noun: 'Voltmetr', inf: 'ukazovat napětí', yes: 'ukazuje napětí', no: 'ukazuje nulu' },
   };
   const OUTPUTS = new Set(Object.keys(VERBS));
   const WIRE_COLORS = ['#e53935', '#263238', '#1e88e5', '#43a047', '#fbc02d', '#8e24aa'];
@@ -64,6 +77,14 @@
     button: { terms: { a: [-60, 0], b: [60, 0] }, box: [-46, -30, 92, 54], prefix: 'TL' },
     buzzer: { terms: { a: [-40, 0], b: [40, 0] }, box: [-46, -62, 92, 76], prefix: 'BZ' },
     relay: { terms: { a: [-60, -20], b: [-60, 20], c: [60, -20], d: [60, 20] }, box: [-46, -36, 92, 72], prefix: 'RE' },
+    pnp: { terms: { b: [-60, 0], e: [30, -60], c: [30, 60] }, dirs: { e: [0, -1], c: [0, 1] }, box: [-36, -40, 72, 80], prefix: 'T' },
+    nbutton: { terms: { a: [-60, 0], b: [60, 0] }, box: [-46, -30, 92, 54], prefix: 'TL' },
+    pot: { terms: { a: [-60, 0], b: [60, 0] }, box: [-40, -34, 80, 50], prefix: 'P' },
+    fuse: { terms: { a: [-60, 0], b: [60, 0] }, box: [-40, -16, 80, 32], prefix: 'PO' },
+    ldr: { terms: { a: [-60, 0], b: [60, 0] }, box: [-40, -36, 80, 58], prefix: 'FR' },
+    solar: { terms: { n: [-60, 0], p: [60, 0] }, box: [-50, -30, 100, 60], prefix: 'SČ' },
+    ammeter: { terms: { a: [-60, 0], b: [60, 0] }, box: [-46, -30, 92, 60], prefix: 'AM' },
+    voltmeter: { terms: { a: [-60, 0], b: [60, 0] }, box: [-46, -30, 92, 60], prefix: 'VM' },
   };
 
   const SANDBOX_ITEMS = [
@@ -90,6 +111,14 @@
     { type: 'flasher' },
     { type: 'timer' },
     { type: 'relay' },
+    { type: 'pnp' },
+    { type: 'nbutton' },
+    { type: 'pot' },
+    { type: 'fuse' },
+    { type: 'ldr' },
+    { type: 'solar' },
+    { type: 'ammeter' },
+    { type: 'voltmeter' },
   ];
 
   // ---------- Stav ----------
@@ -187,6 +216,7 @@
   function liveOn(p) {
     if (p.type === 'flasher') return flashPhase();
     if (p.type === 'timer') return (p.until || 0) > Date.now();
+    if (p.type === 'pot') return p.pos || 0;
     return !!p.on;
   }
 
@@ -199,7 +229,7 @@
     const st = {};
     for (const p of parts) {
       if (DIODES[p.type]) st[p.id] = { on: false };
-      if (p.type === 'transistor') st[p.id] = { be: false, sat: false };
+      if (p.type === 'transistor' || p.type === 'pnp') st[p.id] = { be: false, sat: false };
       if (p.type === 'relay') st[p.id] = { on: false };
     }
 
@@ -230,6 +260,42 @@
           case 'switch': case 'button': case 'flasher': case 'timer':
             if (isOn(p)) add(K('a'), K('b'), G_WIRE);
             break;
+          case 'nbutton':
+            if (!isOn(p)) add(K('a'), K('b'), G_WIRE);
+            break;
+          case 'pot':
+            add(K('a'), K('b'), 1 / POT_R[isOn(p)] );
+            break;
+          case 'fuse': case 'ammeter':
+            if (!p.burnt) add(K('a'), K('b'), G_WIRE);
+            break;
+          case 'voltmeter':
+            add(K('a'), K('b'), 1 / R_VM);
+            break;
+          case 'ldr':
+            add(K('a'), K('b'), 1 / (isOn(p) ? LDR_R.light : LDR_R.dark));
+            break;
+          case 'solar':
+            if (isOn(p)) {
+              add(K('n'), K('p'), 1 / R_SOL);
+              I[K('p')] += V_BAT / R_SOL;
+              I[K('n')] -= V_BAT / R_SOL;
+            }
+            break;
+          case 'pnp': {
+            const s = st[p.id];
+            if (p.burnt || !s.be) break;
+            const b = K('b'), c = K('c'), e = K('e');
+            vsrc(e, b, VBE, R_BE);
+            if (s.sat) {
+              vsrc(e, c, VCESAT, R_CE);
+            } else {
+              const g = BETA / R_BE; // Ic (z E do C) = β·(Ve − Vb − VBE)/R_BE
+              G[e][e] += g; G[e][b] -= g; G[c][e] -= g; G[c][b] += g;
+              I[e] += g * VBE; I[c] -= g * VBE;
+            }
+            break;
+          }
           case 'relay':
             add(K('a'), K('b'), 1 / R_LOAD);
             if (st[p.id].on) add(K('c'), K('d'), G_WIRE);
@@ -270,9 +336,10 @@
           const coil = Math.abs(v(p.id, 'a') - v(p.id, 'b')) / R_LOAD / I_REF;
           if (!s.on && coil > 0.3) { s.on = true; changed = true; }
           else if (s.on && coil < 0.2) { s.on = false; changed = true; }
-        } else if (p.type === 'transistor') {
-          const vbe = v(p.id, 'b') - v(p.id, 'e');
-          const vce = v(p.id, 'c') - v(p.id, 'e');
+        } else if (p.type === 'transistor' || p.type === 'pnp') {
+          const sg = p.type === 'pnp' ? -1 : 1;
+          const vbe = sg * (v(p.id, 'b') - v(p.id, 'e'));
+          const vce = sg * (v(p.id, 'c') - v(p.id, 'e'));
           if (!s.be) {
             if (vbe > VBE + 1e-6) { s.be = true; changed = true; }
           } else {
@@ -286,7 +353,7 @@
       if (!changed) break;
     }
 
-    const res = { bright: {}, byLabel: {}, battI: {}, wireI: {}, shorts: [], overload: [], tr: {}, relay: {} };
+    const res = { bright: {}, byLabel: {}, battI: {}, wireI: {}, shorts: [], overload: [], tr: {}, relay: {}, meter: {} };
     for (const p of parts) {
       let b = null;
       if (p.type === 'relay') res.relay[p.id] = st[p.id].on;
@@ -295,13 +362,26 @@
       } else if (p.type === 'led') {
         const { vf, ron } = DIODES.led;
         b = p.burnt || !st[p.id].on ? 0 : Math.max(0, (v(p.id, 'a') - v(p.id, 'k') - vf) / ron) / LED_I;
+      } else if (p.type === 'ammeter') {
+        const i = p.burnt ? 0 : Math.abs(v(p.id, 'a') - v(p.id, 'b')) * G_WIRE;
+        res.meter[p.id] = i;
+        b = i / I_REF;
+      } else if (p.type === 'voltmeter') {
+        const u = Math.abs(v(p.id, 'a') - v(p.id, 'b'));
+        res.meter[p.id] = u;
+        b = u / V_BAT;
+      } else if (p.type === 'fuse' && !p.burnt) {
+        if (Math.abs(v(p.id, 'a') - v(p.id, 'b')) * G_WIRE > FUSE_A) res.overload.push(p);
+      } else if (p.type === 'solar') {
+        res.battI[p.id] = isOn(p) ? (V_BAT - (v(p.id, 'p') - v(p.id, 'n'))) / R_SOL : 0;
       } else if (p.type === 'battery') {
         const i = (V_BAT - (v(p.id, 'p') - v(p.id, 'n'))) / R_BAT;
         res.battI[p.id] = i;
         if (Math.abs(i) > SHORT_A) res.shorts.push(p);
-      } else if (p.type === 'transistor' && !p.burnt) {
+      } else if ((p.type === 'transistor' || p.type === 'pnp') && !p.burnt) {
         const s = st[p.id];
-        const ib = s.be ? (v(p.id, 'b') - v(p.id, 'e') - VBE) / R_BE : 0;
+        const sg = p.type === 'pnp' ? -1 : 1;
+        const ib = s.be ? (sg * (v(p.id, 'b') - v(p.id, 'e')) - VBE) / R_BE : 0;
         res.tr[p.id] = { ib, on: s.be && ib > 1e-5 };
         if (ib > 0.05) res.overload.push(p);
       }
@@ -319,9 +399,11 @@
   function runLive() {
     sim = simulate();
     if (sim.overload.length) {
-      for (const p of sim.overload) p.burnt = true;
+      const fuses = sim.overload.filter(p => p.type === 'fuse');
+      for (const p of fuses.length ? fuses : sim.overload) p.burnt = true;
       sound('pop');
       sim = simulate();
+      if (sim.overload.length) { for (const p of sim.overload) p.burnt = true; sim = simulate(); }
     }
     updateBuzz();
     for (const p of parts) {
@@ -434,13 +516,13 @@
         if (p.burnt) el('text', { x: 0, y: -48, 'text-anchor': 'middle', class: 'smoke' }, g).textContent = '💨';
         break;
       }
-      case 'transistor': {
+      case 'transistor': case 'pnp': {
         lead(g, -60, 0, -20, 0);
         lead(g, 30, -60, 30, -18); lead(g, 30, -18, 16, -18);
         lead(g, 30, 60, 30, 18); lead(g, 30, 18, 16, 18);
         const on = info.tr && info.tr.on;
         el('path', { d: 'M 18 -28 L -6 -28 A 28 28 0 0 0 -6 28 L 18 28 Z', fill: p.burnt ? '#5b5b5b' : '#2b2f36', stroke: '#000', 'stroke-width': 2 }, g);
-        el('text', { x: 0, y: 6, 'text-anchor': 'middle', class: 'tr-text' }, g).textContent = 'NPN';
+        el('text', { x: 0, y: 6, 'text-anchor': 'middle', class: 'tr-text' }, g).textContent = p.type === 'pnp' ? 'PNP' : 'NPN';
         el('circle', { cx: 10, cy: -18, r: 4, fill: on ? '#76ff03' : '#455a64' }, g);
         if (p.burnt) el('text', { x: 0, y: -32, 'text-anchor': 'middle', class: 'smoke' }, g).textContent = '💨';
         break;
@@ -522,6 +604,85 @@
         el('circle', { cx: 0, cy: -26, r: 4, fill: on ? '#76ff03' : '#263238' }, g);
         break;
       }
+      case 'nbutton': {
+        const on = !!p.on; // on = stisknuto = rozpojeno
+        el('rect', { x: -46, y: -14, width: 92, height: 36, rx: 10, fill: '#33415c', stroke: '#1b2436', 'stroke-width': 2 }, g);
+        lead(g, -60, 0, -46, 0); lead(g, 46, 0, 60, 0);
+        el('rect', { x: -40, y: on ? 15 : 8, width: 80, height: 5, rx: 2, fill: on ? '#7d6a45' : '#d9a441' }, g);
+        el('circle', { cx: 0, cy: on ? -6 : -14, r: 17, fill: '#1e88e5', stroke: '#0d47a1', 'stroke-width': 2 }, g);
+        el('circle', { cx: -5, cy: on ? -11 : -19, r: 5, fill: '#fff', opacity: 0.35 }, g);
+        el('text', { x: 0, y: on ? -1 : -9, 'text-anchor': 'middle', class: 'tr-text' }, g).textContent = '0';
+        break;
+      }
+      case 'pot': {
+        lead(g, -60, 0, -30, 0); lead(g, 30, 0, 60, 0);
+        el('rect', { x: -32, y: -12, width: 64, height: 24, rx: 6, fill: '#37474f', stroke: '#1c262b', 'stroke-width': 2 }, g);
+        const pos = info.on || 0;
+        el('circle', { cx: 0, cy: -10, r: 20, fill: '#eceff1', stroke: '#546e7a', 'stroke-width': 2 }, g);
+        for (let i = 0; i < 3; i++) {
+          const a = (-120 + i * 120) * Math.PI / 180;
+          el('circle', { cx: 26 * Math.sin(a), cy: -10 - 26 * Math.cos(a), r: 3, fill: i === pos ? '#ff7043' : '#90a4ae' }, g);
+        }
+        const a = (-120 + pos * 120) * Math.PI / 180;
+        el('line', { x1: 0, y1: -10, x2: 15 * Math.sin(a), y2: -10 - 15 * Math.cos(a), stroke: '#d84315', 'stroke-width': 4, 'stroke-linecap': 'round' }, g);
+        el('circle', { cx: 0, cy: -10, r: 4, fill: '#546e7a' }, g);
+        break;
+      }
+      case 'fuse': {
+        lead(g, -60, 0, -30, 0); lead(g, 30, 0, 60, 0);
+        el('rect', { x: -30, y: -11, width: 60, height: 22, rx: 4, fill: p.burnt ? '#6d6d6d' : '#e3f2fd', 'fill-opacity': 0.9, stroke: '#90a4ae', 'stroke-width': 2 }, g);
+        el('rect', { x: -32, y: -12, width: 12, height: 24, rx: 3, fill: '#cfd8dc', stroke: '#78909c' }, g);
+        el('rect', { x: 20, y: -12, width: 12, height: 24, rx: 3, fill: '#cfd8dc', stroke: '#78909c' }, g);
+        if (p.burnt) {
+          el('path', { d: 'M -20 0 L -6 2 M 6 -2 L 20 0', stroke: '#3e2723', 'stroke-width': 2, fill: 'none' }, g);
+          el('text', { x: 0, y: -16, 'text-anchor': 'middle', class: 'smoke' }, g).textContent = '💨';
+        } else {
+          el('path', { d: 'M -20 0 Q -10 -5 0 0 T 20 0', stroke: '#8d6e63', 'stroke-width': 2, fill: 'none' }, g);
+        }
+        break;
+      }
+      case 'ldr': {
+        const light = !!info.on;
+        lead(g, -60, 0, -18, 0); lead(g, 18, 0, 60, 0);
+        el('circle', { cx: 0, cy: 0, r: 19, fill: '#d84315', stroke: '#8d2c0b', 'stroke-width': 2 }, g);
+        el('path', { d: 'M -11 -6 H 9 V -2 H -9 V 2 H 9 V 6 H -11', fill: 'none', stroke: '#ffd180', 'stroke-width': 2 }, g);
+        if (light) {
+          el('circle', { cx: 24, cy: -24, r: 8, fill: '#ffd600', stroke: '#f9a825', 'stroke-width': 1.5 }, g);
+          for (let i = 0; i < 8; i++) {
+            const a = i * Math.PI / 4;
+            el('line', { x1: 24 + 10 * Math.cos(a), y1: -24 + 10 * Math.sin(a), x2: 24 + 14 * Math.cos(a), y2: -24 + 14 * Math.sin(a), stroke: '#f9a825', 'stroke-width': 2 }, g);
+          }
+          el('path', { d: 'M 14 -16 L 6 -10 M 20 -12 L 12 -6', stroke: '#f9a825', 'stroke-width': 2 }, g);
+        } else {
+          el('circle', { cx: 24, cy: -24, r: 9, fill: '#3949ab' }, g);
+          el('circle', { cx: 28, cy: -27, r: 8, fill: '#f0dcb8' }, g);
+        }
+        break;
+      }
+      case 'solar': {
+        const sun = !!info.on;
+        el('rect', { x: -48, y: -28, width: 96, height: 56, rx: 4, fill: '#1a237e', stroke: '#9e9e9e', 'stroke-width': 3 }, g);
+        for (const x of [-24, 0, 24]) el('line', { x1: x, y1: -26, x2: x, y2: 26, stroke: '#5c6bc0', 'stroke-width': 1.5 }, g);
+        el('line', { x1: -46, y1: 0, x2: 46, y2: 0, stroke: '#5c6bc0', 'stroke-width': 1.5 }, g);
+        lead(g, -60, 0, -50, 0); lead(g, 50, 0, 60, 0);
+        if (sun) {
+          el('circle', { cx: 0, cy: 0, r: 46, fill: '#ffeb3b', opacity: 0.25 }, g);
+          el('circle', { cx: 34, cy: -20, r: 9, fill: '#ffd600', stroke: '#f9a825', 'stroke-width': 2 }, g);
+        }
+        break;
+      }
+      case 'ammeter': case 'voltmeter': {
+        const amp = p.type === 'ammeter';
+        el('rect', { x: -46, y: -28, width: 92, height: 56, rx: 10, fill: amp ? '#fdd835' : '#ff7043', stroke: '#5d4037', 'stroke-width': 2 }, g);
+        lead(g, -60, 0, -46, 0); lead(g, 46, 0, 60, 0);
+        el('rect', { x: -36, y: -20, width: 72, height: 26, rx: 4, fill: '#cfd8b0', stroke: '#33691e', 'stroke-width': 1.5 }, g);
+        const val = info.meter || 0;
+        const txt = amp ? val.toFixed(2).replace('.', ',') + ' A' : val.toFixed(1).replace('.', ',') + ' V';
+        el('text', { x: 0, y: -1, 'text-anchor': 'middle', class: 'meter-text' }, g).textContent = txt;
+        el('text', { x: 0, y: 22, 'text-anchor': 'middle', class: 'meter-sym' }, g).textContent = amp ? 'A' : 'V';
+        if (p.burnt) el('text', { x: 0, y: -32, 'text-anchor': 'middle', class: 'smoke' }, g).textContent = '💨';
+        break;
+      }
       case 'motor': {
         base(g);
         el('rect', { x: -8, y: -24, width: 16, height: 18, fill: '#78909c' }, g);
@@ -594,6 +755,49 @@
         line(-5, 5, 12, 13); line(12, 13, 12, 25);
         el('polygon', { points: '12,13 4,13 8,7', fill: S }, g);
         break;
+      case 'pnp':
+        el('circle', { cx: 3, cy: 0, r: 16, fill: '#fff', stroke: S, 'stroke-width': 2 }, g);
+        line(-25, 0, -5, 0); line(-5, -10, -5, 10, 3);
+        line(-5, -5, 12, -13); line(12, -13, 12, -25);
+        line(-5, 5, 12, 13); line(12, 13, 12, 25);
+        el('polygon', { points: '-2,-6.5 7,-6.2 4,-13', fill: S }, g);
+        break;
+      case 'nbutton':
+        el('rect', { x: -12, y: -20, width: 24, height: 26, fill: '#fff' }, g);
+        line(-25, 0, -12, 0); line(12, 0, 25, 0); ring(-12, 0); ring(12, 0);
+        line(-14, 4, 14, 4); line(0, 4, 0, -16); line(-5, -16, 5, -16);
+        break;
+      case 'pot':
+        line(-25, 0, -14, 0); line(14, 0, 25, 0);
+        el('rect', { x: -14, y: -6, width: 28, height: 12, fill: '#fff', stroke: S, 'stroke-width': 2.5 }, g);
+        line(-14, 12, 12, -12, 2);
+        el('polygon', { points: '15,-15 6,-13 13,-6', fill: S }, g);
+        break;
+      case 'fuse':
+        el('rect', { x: -14, y: -6, width: 28, height: 12, fill: '#fff', stroke: S, 'stroke-width': 2.5 }, g);
+        line(-25, 0, 25, 0, 2);
+        break;
+      case 'ldr':
+        line(-25, 0, -14, 0); line(14, 0, 25, 0);
+        el('rect', { x: -14, y: -6, width: 28, height: 12, fill: '#fff', stroke: S, 'stroke-width': 2.5 }, g);
+        for (const dx of [0, 9]) {
+          line(-14 + dx, -21, -6 + dx, -11, 1.8);
+          el('polygon', { points: `${-5 + dx},-9 ${-6 + dx},-14 ${-9 + dx},-11`, fill: S, stroke: S, 'stroke-width': 1.5 }, g);
+        }
+        break;
+      case 'solar':
+        el('rect', { x: -10, y: -16, width: 20, height: 32, fill: '#fff' }, g);
+        line(-25, 0, -4, 0); line(-4, -14, -4, 14); line(5, -7, 5, 7, 6); line(5, 0, 25, 0);
+        for (const dy of [0, 8]) {
+          line(-20, -22 + dy, -11, -15 + dy, 1.8);
+          el('polygon', { points: `${-9},${-13 + dy} ${-14},${-14 + dy} ${-11},${-18 + dy}`, fill: S, stroke: S, 'stroke-width': 1.5 }, g);
+        }
+        break;
+      case 'ammeter': case 'voltmeter':
+        line(-25, 0, -13, 0); line(13, 0, 25, 0);
+        el('circle', { cx: 0, cy: 0, r: 13, fill: '#fff', stroke: S, 'stroke-width': 2.5 }, g);
+        el('text', { x: 0, y: 5, 'text-anchor': 'middle', class: 'sch-m', transform: `rotate(${-(it.rot || 0)} 0 0)` }, g).textContent = it.t === 'ammeter' ? 'A' : 'V';
+        break;
       case 'magnet':
         line(-25, 0, -15, 0); line(15, 0, 25, 0);
         el('path', { d: 'M -15 0 a 5 5 0 0 1 10 0 a 5 5 0 0 1 10 0 a 5 5 0 0 1 10 0', fill: 'none', stroke: S, 'stroke-width': 2.5 }, g);
@@ -602,7 +806,7 @@
       case 'motor':
         line(-25, 0, -13, 0); line(13, 0, 25, 0);
         el('circle', { cx: 0, cy: 0, r: 13, fill: '#fff', stroke: S, 'stroke-width': 2.5 }, g);
-        el('text', { x: 0, y: 5, 'text-anchor': 'middle', class: 'sch-m' }, g).textContent = 'M';
+        el('text', { x: 0, y: 5, 'text-anchor': 'middle', class: 'sch-m', transform: `rotate(${-(it.rot || 0)} 0 0)` }, g).textContent = 'M';
         break;
       case 'flasher':
         line(-25, 0, -14, 0); line(14, 0, 25, 0);
@@ -780,7 +984,7 @@
       const bb = rotBox(p);
       mark(bb.x1 - 8, bb.y1 - 8, bb.x2 + 8, bb.y2 + 8);
       // popisek pod součástkou
-      const tall = ['switch', 'changeover', 'resistor', 'button', 'timer', 'relay'].includes(p.type);
+      const tall = ['switch', 'changeover', 'resistor', 'button', 'timer', 'relay', 'nbutton', 'pot', 'fuse', 'ldr', 'solar'].includes(p.type);
       mark(p.x - 28, bb.y2, p.x + 28, bb.y2 + (tall ? 48 : 30));
     }
     return { gw, gh, blocked, useH: new Uint8Array(gw * gh), useV: new Uint8Array(gw * gh) };
@@ -935,7 +1139,7 @@
   function wireColor(w, idx) {
     for (const e of [w.a, w.b]) {
       const p = partById(e.p);
-      if (p && p.type === 'battery') return e.t === 'p' ? '#d32f2f' : '#1565c0';
+      if (p && isSource(p)) return e.t === 'p' ? '#d32f2f' : '#1565c0';
     }
     return OTHER_WIRES[idx % OTHER_WIRES.length];
   }
@@ -944,6 +1148,8 @@
     battery: { p: ['+', 'plus'], n: ['−', 'minus'] },
     led: { a: ['+', 'plus'], k: ['−', 'minus'] },
     transistor: { b: ['B', 'tl'], c: ['C', 'tl'], e: ['E', 'tl'] },
+    pnp: { b: ['B', 'tl'], c: ['C', 'tl'], e: ['E', 'tl'] },
+    solar: { p: ['+', 'plus'], n: ['−', 'minus'] },
     relay: { a: ['cívka', 'tl sm'], b: ['', 'tl'], c: ['kontakt', 'tl sm'], d: ['', 'tl'] },
   };
 
@@ -955,7 +1161,7 @@
 
     for (const p of parts) {
       const g = el('g', { transform: `translate(${p.x} ${p.y}) rotate(${p.rot})`, class: 'part', 'data-kind': 'part', 'data-id': p.id }, layers.parts);
-      drawPart(p, g, { bright: sim.bright[p.id] || 0, short: shortIds.has(p.id), tr: sim.tr[p.id], on: liveOn(p), relay: sim.relay[p.id] });
+      drawPart(p, g, { bright: sim.bright[p.id] || 0, short: shortIds.has(p.id), tr: sim.tr[p.id], on: liveOn(p), relay: sim.relay[p.id], meter: sim.meter[p.id] });
       if (selected && selected.kind === 'part' && selected.id === p.id) {
         const [bx, by, bw, bh] = TYPES[p.type].box;
         el('rect', { x: bx - 10, y: by - 10, width: bw + 20, height: bh + 20, rx: 14, class: 'sel-box' }, g);
@@ -970,6 +1176,11 @@
       if (p.type === 'button') { sub = p.on ? 'stisknuto' : 'drž prstem'; subCls = p.on ? 'on' : 'off'; }
       if (p.type === 'timer') { const on = liveOn(p); sub = on ? 'běží' : 'klepni = start'; subCls = on ? 'on' : 'off'; }
       if (p.type === 'relay') { sub = sim.relay[p.id] ? 'sepnuto' : 'rozepnuto'; subCls = sim.relay[p.id] ? 'on' : 'off'; }
+      if (p.type === 'nbutton') { sub = p.on ? 'stisknuto = rozpojeno' : 'spojeno (drž = rozpojí)'; subCls = p.on ? 'off' : 'on'; }
+      if (p.type === 'pot') { const q = p.pos || 0; sub = POT_NAMES[q] + ' (' + ohms(POT_R[q]) + ')'; }
+      if (p.type === 'fuse' && p.burnt) { sub = 'přepálená'; subCls = 'off'; }
+      if (p.type === 'ldr') { sub = p.on ? '☀ světlo' : '🌙 tma'; subCls = p.on ? 'on' : 'off'; }
+      if (p.type === 'solar') { sub = p.on ? '☀ svítí slunce' : '🌙 tma, klepni'; subCls = p.on ? 'on' : 'off'; }
       if (sub) el('text', { x: p.x, y: bb.y2 + 44, 'text-anchor': 'middle', class: 'part-state ' + subCls }, layers.labels).textContent = sub;
       const marks = TERM_MARKS[p.type];
       if (marks) {
@@ -1047,7 +1258,8 @@
       cls = 'bad';
       const p = burnt[0];
       const why = p.type === 'led' ? 'LED potřebuje před sebou rezistor, jinak jí teče moc velký proud.'
-        : p.type === 'transistor' ? 'Do báze tranzistoru patří rezistor, jinak do ní teče moc velký proud.'
+        : p.type === 'transistor' || p.type === 'pnp' ? 'Do báze tranzistoru patří rezistor, jinak do ní teče moc velký proud.'
+        : p.type === 'fuse' ? 'Pojistka se přepálila, protože tekl moc velký proud. Tím ochránila baterii a dráty. Najdi, kde je zkrat.'
         : 'Dostala moc velké napětí.';
       html = `💥 <b>Spálilo se: ${burnt.map(q => q.label).join(', ')}.</b> ${why} Klepni na spálenou součástku a oprav ji klíčem 🔧.`;
     } else if (pending) {
@@ -1119,6 +1331,10 @@
       ['magnet', 'elektromagnet (cívka s jádrem)'], ['motor', 'motor / ventilátor'],
       ['button', 'tlačítko (spojí jen když ho držíš)'], ['buzzer', 'bzučák'], ['flasher', 'blikač (sám spíná a rozpíná)'],
       ['timer', 'časovač (po spuštění chvíli drží sepnuto)'], ['relaycoil', 'cívka relé'], ['relaycontact', 'kontakt relé (sepne ho cívka)'],
+      ['pnp', 'tranzistor PNP (šipka dovnitř, emitor E patří k plusu)'], ['nbutton', 'rozpínací tlačítko (spojeno, dokud ho nezmáčkneš)'],
+      ['pot', 'potenciometr (rezistor, kterým se točí)'], ['fuse', 'pojistka (při zkratu se přepálí)'],
+      ['ldr', 'fotorezistor (na světle pustí víc proudu)'], ['solar', 'solární článek (na slunci dává proud)'],
+      ['ammeter', 'ampérmetr (měří proud, zapojuje se do cesty)'], ['voltmeter', 'voltmetr (měří napětí, zapojuje se vedle)'],
     ];
     ul.textContent = '';
     for (const [t, txt] of list) {
@@ -1181,7 +1397,7 @@
     if (touches.size === 2) {
       const [p1, p2] = [...touches.values()];
       const mid = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
-      if (drag && drag.kind === 'move') { const bp = partById(drag.id); if (bp && bp.type === 'button') bp.on = false; }
+      if (drag && drag.kind === 'move') { const bp = partById(drag.id); if (isPush(bp)) bp.on = false; }
       drag = null;
       pinch = { dist: Math.hypot(p1[0] - p2[0], p1[1] - p2[1]) || 1, w: view.w, anchor: svgPoint({ clientX: mid[0], clientY: mid[1] }) };
       e.preventDefault();
@@ -1215,7 +1431,7 @@
     } else if (kind === 'part') {
       const p = partById(t.dataset.id);
       drag = { kind: 'move', id: p.id, off: [pt[0] - p.x, pt[1] - p.y], start: [e.clientX, e.clientY], moved: false, pt };
-      if (p.type === 'button' && !pending) { p.on = true; sound('click'); update(); }
+      if (isPush(p) && !pending) { p.on = true; sound('click'); update(); }
     } else if (kind === 'wire') {
       selected = { kind: 'wire', id: t.dataset.id };
       pending = null;
@@ -1238,7 +1454,7 @@
     if (!drag.moved && Math.hypot(e.clientX - drag.start[0], e.clientY - drag.start[1]) > thr) {
       drag.moved = true;
       const bp = drag.kind === 'move' && partById(drag.id);
-      if (bp && bp.type === 'button' && bp.on) { bp.on = false; runLive(); }
+      if (isPush(bp) && bp.on) { bp.on = false; runLive(); }
     }
     if (!drag.moved) return;
     if (drag.kind === 'pan') {
@@ -1289,7 +1505,7 @@
     }
     if (d.kind === 'move') {
       const p = partById(d.id);
-      if (p.type === 'button') p.on = false;
+      if (isPush(p)) p.on = false;
       if (!d.moved) {
         if (pending) {
           // klepnutí na součástku, když čeká drát: připoj k nejbližšímu kontaktu
@@ -1297,12 +1513,16 @@
           if (to) connect(pending, to);
           pending = null;
         } else {
-          if (p.type === 'switch' || p.type === 'changeover') {
+          if (p.type === 'switch' || p.type === 'changeover' || p.type === 'ldr' || p.type === 'solar') {
             p.on = !p.on;
             sound('click');
           }
           if (p.type === 'timer') {
             p.until = Date.now() + TIMER_MS;
+            sound('click');
+          }
+          if (p.type === 'pot') {
+            p.pos = ((p.pos || 0) + 1) % POT_R.length;
             sound('click');
           }
           selected = { kind: 'part', id: p.id };
@@ -1395,7 +1615,10 @@
     return 'Když ' + keys.map(k => {
       const p = parts.find(q => q.label === k);
       if (p && p.type === 'changeover') return `je přepínač ${k} v poloze ${ov[k] ? 2 : 1}`;
-      if (p && p.type === 'button') return `je tlačítko ${k} ${ov[k] ? 'stisknuté' : 'puštěné'}`;
+      if (isPush(p)) return `je tlačítko ${k} ${ov[k] ? 'stisknuté' : 'puštěné'}`;
+      if (p && p.type === 'pot') return `je potenciometr ${k} nastavený ${POT_NAMES[ov[k]]}`;
+      if (p && p.type === 'ldr') return ov[k] ? `na fotorezistor ${k} svítí světlo` : `je na fotorezistoru ${k} tma`;
+      if (p && p.type === 'solar') return ov[k] ? `na solární článek ${k} svítí slunce` : `je na solárním článku ${k} tma`;
       if (p && p.type === 'flasher') return `blikač ${k} ${ov[k] ? 'sepne' : 'rozepne'}`;
       if (p && p.type === 'timer') return `časovač ${k} ${ov[k] ? 'běží' : 'doběhne'}`;
       return `je ${k} ${ov[k] ? 'zapnutý' : 'vypnutý'}`;
@@ -1419,16 +1642,29 @@
     const missing = lv.parts.filter(d => !parts.some(p => p.label === d.label));
     if (missing.length) return fail(`Ještě musíš na stůl dát: ${missing.map(m => m.label).join(', ')}.`);
     if (parts.some(p => p.burnt)) return fail('Nejdřív oprav spálenou součástku 🔧.');
-    const sws = parts.filter(p => CONTROLS.has(p.type)).map(p => p.label);
+    const ctrls = parts.filter(p => CONTROLS.has(p.type));
+    const states = ctrls.map(p => (p.type === 'pot' ? POT_R.map((_, i) => i) : [false, true]));
+    const total = states.reduce((a, s) => a * s.length, 1);
     let firstErr = null;
     for (const exp of lv.expects) {
       let err = null;
-      for (let m = 0; m < (1 << sws.length) && !err; m++) {
+      for (let m = 0; m < total && !err; m++) {
         const ov = {};
-        sws.forEach((s, i) => { ov[s] = !!(m & (1 << i)); });
-        const r = simulate(ov);
+        let rest = m;
+        ctrls.forEach((p, i) => { ov[p.label] = states[i][rest % states[i].length]; rest = Math.floor(rest / states[i].length); });
+        // pojistka se při velkém proudu přepálí (to je v pořádku, chrání obvod)
+        const blown = [];
+        let r = simulate(ov);
+        for (let k = 0; k < 4; k++) {
+          const f = r.overload.filter(p => p.type === 'fuse');
+          if (!f.length) break;
+          for (const p of f) { p.burnt = true; blown.push(p); }
+          r = simulate(ov);
+        }
+        for (const p of blown) p.burnt = false;
         const c = describeCombo(ov);
-        if (r.overload.length) { err = c + `se ${r.overload[0].type === 'led' ? 'LED' : TYPE_NAMES[r.overload[0].type].toLowerCase()} ${r.overload[0].label} spálí 💥.`; break; }
+        const fuseNote = blown.length ? ` (Přepálila se pojistka ${blown.map(p => p.label).join(', ')}.)` : '';
+        if (r.overload.length) { err = c + `${lname(r.overload[0].type)} ${r.overload[0].label} se spálí 💥.`; err = err.charAt(0).toUpperCase() + err.slice(1); break; }
         if (r.shorts.length) { err = c + 'vznikne zkrat ⚡. Plus a mínus baterie nesmí být spojené jen drátem.'; break; }
         const want = exp(ov);
         for (const label in want) {
@@ -1439,7 +1675,7 @@
           if (!w.ok(b)) {
             const noun = c ? v.noun.charAt(0).toLowerCase() + v.noun.slice(1) : v.noun;
             const nounFixed = noun === 'lED' ? 'LED' : noun;
-            err = (c ? c.charAt(0).toUpperCase() + c.slice(1) : '') + `${nounFixed} ${label} ${w.text(v)}, ale ${actual(b, v)}.`;
+            err = (c ? c.charAt(0).toUpperCase() + c.slice(1) : '') + `${nounFixed} ${label} ${w.text(v)}, ale ${actual(b, v)}.` + fuseNote;
             break;
           }
         }
@@ -1479,15 +1715,15 @@
     for (const it of schema.items) {
       const g = el('g', { transform: `translate(${it.x} ${it.y}) rotate(${it.rot})` }, svg);
       drawSymbol(g, it);
-      if (it.t === 'battery') {
+      if (it.t === 'battery' || it.t === 'solar') {
         const [px, py] = rotPt(-14, -14, it.rot);
         el('text', { x: it.x + px, y: it.y + py + 5, 'text-anchor': 'middle', class: 'sch-pol' }, svg).textContent = '+';
       }
       const vertical = it.rot % 180 !== 0;
-      const off = it.t === 'beacon' ? 28 : it.t === 'transistor' ? 26 : 22;
+      const off = it.t === 'beacon' ? 28 : it.t === 'transistor' || it.t === 'pnp' ? 26 : 22;
       let lx = vertical ? it.x + off : it.x;
       let ly = vertical ? it.y + 5 : it.y - 20;
-      if (it.t === 'transistor' && !vertical) { lx = it.x - 14; ly = it.y - 22; }
+      if ((it.t === 'transistor' || it.t === 'pnp') && !vertical) { lx = it.x - 14; ly = it.y - 22; }
       if (it.lpos) { lx = it.x + it.lpos[0]; ly = it.y + it.lpos[1]; }
       const t = el('text', { x: lx, y: ly, 'text-anchor': vertical && !it.lpos ? 'start' : 'middle', class: 'sch-label' }, svg);
       t.textContent = it.label;
